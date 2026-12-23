@@ -118,3 +118,10 @@ th.hoje{color:var(--aqua);font-weight:700}td{text-align:center;padding:5px 0}
 .cap p{font:1.1875rem/1.65 var(--serifa)}.cap p+p{margin-top:9px}
 .cap sup{font:600 .6875rem/0 var(--sans);color:var(--ouro);margin-right:6px;vertical-align:.45em}
 .depois{text-align:center;color:var(--suave);font-size:.9375rem;margin-bottom:20px}
+/* O plano grátis do Netlify põe um selo no canto inferior direito. Em telas estreitas, o menu e os botões
+   sobem para o selo ficar visível sem cobrir nada. Sem o selo, nada muda. */
+@media (max-width:920px){
+  body:has(#nl-badge-frame) #abas,body:has(#nl-badge-frame) .acao{padding-bottom:max(62px,calc(env(safe-area-inset-bottom) + 14px))}
+  body:has(#nl-badge-frame) main{padding-bottom:166px}
+  body:has(#nl-badge-frame) #aviso{bottom:152px}
+}
