@@ -1,0 +1,8 @@
+# O site é a pasta app, sem etapa de construção.
+[build]
+  publish = "app"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

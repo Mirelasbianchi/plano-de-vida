@@ -1,0 +1,11 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { CAPITULOS as C, NOMES, capitulo } from '../app/js/biblia.js';
+const ok = (n, c) => { if (!c) { console.log('FALHOU', n); process.exitCode = 1; } };
+const ler = a => JSON.parse(readFileSync(new URL(`../app/biblia/${a}.json`, import.meta.url)));
+const arqs = Object.fromEntries([...new Set(C.map(c => c.arq))].map(a => [a, ler(a)]));
+ok('73 livros', NOMES.length === 73 && Object.keys(arqs).length === 73 && readdirSync(new URL('../app/biblia', import.meta.url)).length === 73);
+ok('começa em Marcos 1', capitulo(0).titulo === 'Marcos 1');
+ok('Apocalipse → Gênesis', capitulo(259).titulo === 'Apocalipse 22' && capitulo(260).titulo === 'Gênesis 1');
+ok('recomeça', capitulo(C.length).titulo === 'Marcos 1');
+ok('todo capítulo tem texto', C.every(c => arqs[c.arq].length === c.total && arqs[c.arq][c.cap - 1].length && arqs[c.arq][c.cap - 1].every(t => t.trim())));
+console.log('capítulos', C.length, 'versículos', Object.values(arqs).flat(2).length);
