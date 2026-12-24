@@ -162,6 +162,21 @@ function tempoDe(n, a, A) {
   function comum(k) { return { tempo: 'Tempo Comum', nome: 'Tempo Comum', cor: 'verde', linha: semana(k, 'do Tempo Comum') }; }
 }
 
+/**
+ * Abstinência de carne (cân. 1251): Quarta-feira de Cinzas e todas as sextas, menos as que caem em solenidade.
+ * Só solenidade libera, festa e memória não. Os dias da Oitava da Páscoa contam como solenidades.
+ * Devolve null fora desses dias; `livre` indica a sexta em que se pode comer carne.
+ */
+export function abstinenciaDe(data) {
+  const n = num(data), a = +data.slice(0, 4), A = ano(a), sexta = dow(n) === 5;
+  if (n === A.p - 46 || n === A.p - 2) return { livre: false, jejum: true };
+  if (!sexta) return null;
+  const cel = A.t.get(n);
+  if (cel?.grau === 'Solenidade') return { livre: true, motivo: cel.nome };
+  if (tempoDe(n, a, A).oitava) return { livre: true, motivo: 'Oitava da Páscoa' };
+  return { livre: false, jejum: false };
+}
+
 /** Tudo o que se mostra sobre um dia: celebração, tempo, cor, preceito e pequena oração. */
 export function liturgiaDe(data) {
   const n = num(data), a = +data.slice(0, 4), A = ano(a), md = data.slice(5);

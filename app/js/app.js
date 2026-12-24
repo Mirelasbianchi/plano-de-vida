@@ -1,8 +1,8 @@
-import { liturgiaDe, hojeISO, soma, num, iso, semanaDe, DIAS, MESES } from './liturgia.js';
+import { liturgiaDe, abstinenciaDe, hojeISO, soma, num, iso, semanaDe, DIAS, MESES } from './liturgia.js';
 import { ORACOES, MISTERIOS, MISTERIO_DO_DIA } from './oracoes.js';
 import { CAPITULOS, NOMES, capitulo, texto, guardaTudo } from './biblia.js';
 import { INDICACOES } from './livros.js';
-import { E, ITENS, salva, recarrega, importa, feito, quantos, capDe, marca } from './dados.js';
+import { E, ITENS, salva, recarrega, importa, feito, quantos, capDe, marca, extra, itensDe, guardaExtra, tiraExtra } from './dados.js';
 
 const $ = s => document.querySelector(s), tela = $('#tela');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,6 +14,7 @@ const I = {
   terco: '<circle cx="12" cy="8" r="5.500" stroke-dasharray=".1 3.350" stroke-width="3"/><path d="M12 14.500V22M9.500 17.500h5"/>',
   lua: '<path d="M20 14.500A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10.500zM17 3v4M15 5h4"/>',
   ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', esq: '<path d="M15 5l-7 7 7 7"/>', dir: '<path d="M9 5l7 7-7 7"/>',
+  vela: '<path d="M8 11h8v11H8zM12 11V8.500M12 2c1.800 2 2.500 3 2.500 4.200a2.500 2.500 0 0 1-5 0C9.500 5 10.200 4 12 2z"/>', mais: '<path d="M12 5v14M5 12h14"/>',
   cruz: '<path d="M12 2v20M6 8h12"/>', graf: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   aj: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
 };
@@ -22,6 +23,7 @@ const INFO = {
   manha: ['Oração da manhã', 'sol', 'Manhã'], leitura: ['Leitura espiritual', 'livro', 'Leitura'], angelus: ['Angelus', 'sino', 'Angelus'],
   biblia: ['Leitura bíblica', 'biblia', 'Bíblia'], terco: ['Terço do dia', 'terco', 'Terço'], noite: ['Oração da noite', 'lua', 'Noite']
 };
+const infoDe = i => INFO[i] || [extra(i).nome, 'vela', extra(i).nome];
 const LEMBRETES = [
   ['Toda semana', [['Missa dominical', 'Santa Missa no domingo ou no sábado à tarde'], ['Missa durante a semana', 'Ao menos uma, além do domingo']]],
   ['Todo mês', [['Confissão', 'Bem feita, a cada 15 dias ou 1 mês'], ['Direção espiritual', 'A cada 15 dias ou 1 mês']]],
@@ -34,20 +36,30 @@ navigator.storage?.persist?.();
 
 const curta = d => `${+d.slice(8)}/${d.slice(5, 7)}`;
 const longa = d => `${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}`;
-const nomeItem = (i, d) => i === 'angelus' && liturgiaDe(d).pascal ? 'Regina Caeli' : INFO[i][0];
+const nomeItem = (i, d) => i === 'angelus' && liturgiaDe(d).pascal ? 'Regina Caeli' : infoDe(i)[0];
 const misterio = d => MISTERIO_DO_DIA[semanaDe(d)];
 let relogio;
 function avisa(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(relogio); relogio = setTimeout(() => a.classList.remove('on'), 2600); }
 const gravou = ok => { if (!ok) avisa('Não consegui salvar. Verifique o espaço do aparelho.'); return ok; };
 
 // ---------- Hoje ----------
+function blocoCarne() {
+  const c = abstinenciaDe(dia), prox = [];
+  for (let d = soma(dia, 1); prox.length < 8; d = soma(d, 1)) { const x = abstinenciaDe(d); if (x) prox.push([d, x]); }
+  const curto = x => x.livre ? `Pode comer carne: ${esc(x.motivo)}` : x.jejum ? 'Sem carne, com jejum' : 'Sem carne';
+  const aviso = !c ? '' : `<div class="preceito ${c.livre ? 'livre' : ''}"><p><b>${c.livre ? 'Sexta-feira em que pode comer carne' : c.jejum ? 'Dia de jejum e abstinência de carne' : 'Dia de abstinência de carne'}</b><br><span class="peq">${
+    c.livre ? `Hoje a Igreja celebra uma solenidade: ${esc(c.motivo)}.`.replace('Hoje', dia === hoje ? 'Hoje' : 'Neste dia')
+    : c.jejum ? 'Abstinência a partir dos 14 anos. Jejum dos 18 aos 59.'
+    : 'A partir dos 14 anos. No Brasil, pode ser trocada por outra penitência, obra de caridade ou exercício de piedade.'}</span></p></div>`;
+  return `${aviso}<details class="prece"><summary>Abstinência: próximos dias ${ic('dir')}</summary><ul class="carne">${prox.map(([d, x]) => `<li class="${x.livre ? 'livre' : ''}"><b>${curta(d)}</b><span>${curto(x)}</span></li>`).join('')}</ul></details>`;
+}
 function telaHoje() {
-  const L = liturgiaDe(dia), futuro = dia > hoje, n = quantos(dia);
-  const xs = [50, 73, 64, 34, 27, 50], passo = 136;
-  const atual = futuro ? null : ITENS.find(i => !feito(dia, i));
+  const L = liturgiaDe(dia), futuro = dia > hoje, n = quantos(dia), itens = itensDe(dia), N = itens.length;
+  const xs = itens.map((_, k) => k === N - 1 ? 50 : [50, 73, 64, 34, 27][k % 5]), passo = 136;
+  const atual = futuro ? null : itens.find(i => !feito(dia, i));
   const linhas = xs.slice(1).map((x, k) => {
     const y0 = k * passo + 36, y1 = y0 + passo;
-    return `<path class="${feito(dia, ITENS[k]) && feito(dia, ITENS[k + 1]) ? 'feito' : ''}" d="M${xs[k]} ${y0}C${xs[k]} ${y0 + 70} ${x} ${y1 - 70} ${x} ${y1}"/>`;
+    return `<path class="${feito(dia, itens[k]) && feito(dia, itens[k + 1]) ? 'feito' : ''}" d="M${xs[k]} ${y0}C${xs[k]} ${y0 + 70} ${x} ${y1 - 70} ${x} ${y1}"/>`;
   }).join('');
   const sub = { angelus: 'Ao meio-dia', biblia: capitulo(capDe(dia)).titulo, terco: MISTERIOS[misterio(dia)].nome, leitura: 'Indicações de livros' };
   const s = semanaDe(dia);
@@ -63,16 +75,18 @@ function telaHoje() {
     <p>${L.diaDoAno}º dia do ano litúrgico ${L.anoLit}, Ano ${L.ciclo} (${L.evangelista})</p>
   </div>
   ${L.preceito ? `<div class="preceito"><p><b>Dia de preceito</b><br><span class="peq">Participe da Santa Missa.</span></p></div>` : ''}
+  ${blocoCarne()}
   <details class="prece"><summary>Oração para viver este dia ${ic('dir')}</summary><p>${esc(L.prece)}</p></details>
-  <div class="cab"><h2>Plano do dia</h2><span class="suave">${n} de 6</span></div>
-  <div class="trilha" style="--h:${passo * 6 - 4}px"><svg viewBox="0 0 100 ${passo * 6 - 4}" preserveAspectRatio="none" aria-hidden="true">${linhas}</svg>
-  ${ITENS.map((i, k) => {
+  <div class="cab"><h2>Plano do dia</h2><span class="suave">${n} de ${N}</span></div>
+  <div class="trilha" style="--h:${passo * N - 4}px"><svg viewBox="0 0 100 ${passo * N - 4}" preserveAspectRatio="none" aria-hidden="true">${linhas}</svg>
+  ${itens.map((i, k) => {
     const f = feito(dia, i);
     return `<button class="no ${f ? 'feito' : ''} ${i === atual ? 'atual' : ''} ${novo === i ? 'novo' : ''}" style="--x:${xs[k]}%;--y:${k * passo + 4}px" data-a="abre" data-i="${i}">
-      <span class="bola">${ic(INFO[i][1])}${f ? `<span class="ok">${ic('ok')}</span>` : ''}</span>
-      <span class="rot">${nomeItem(i, dia)}${sub[i] ? `<small>${esc(sub[i])}</small>` : ''}${f ? '<span class="sr">, feito</span>' : ''}</span></button>`;
+      <span class="bola">${ic(infoDe(i)[1])}${f ? `<span class="ok">${ic('ok')}</span>` : ''}</span>
+      <span class="rot">${esc(nomeItem(i, dia))}${sub[i] ? `<small>${esc(sub[i])}</small>` : ''}${f ? '<span class="sr">, feito</span>' : ''}</span></button>`;
   }).join('')}</div>
-  <div class="fim ${n === 6 ? 'feito' : ''}">${ic('cruz')}<p>${n === 6 ? 'Plano do dia cumprido. Deo gratias!' : 'Tudo para a glória de Deus'}</p></div>`;
+  ${dia >= hoje ? `<button class="no soma" data-a="nova"><span class="bola">${ic('mais')}</span><span class="rot">Adicionar oração</span></button>` : ''}
+  <div class="fim ${n === N ? 'feito' : ''}">${ic('cruz')}<p>${n === N ? 'Plano do dia cumprido. Deo gratias!' : 'Tudo para a glória de Deus'}</p></div>`;
 }
 
 // ---------- Atividades ----------
@@ -110,11 +124,23 @@ function telaAtividade(i) {
       <div class="bloco"><a class="bt aqua" target="_blank" rel="noopener" href="${m.audio}">Rezar com o áudio no Spotify</a></div>`;
   }
   if (i === 'leitura') corpo = blocoLivros();
-  return `<div class="topo"><button data-a="volta" aria-label="Voltar">${ic('esq')}</button><h1>${nomeItem(i, dia)}</h1></div>
+  if (extra(i)) corpo = `<section class="oracao livre">${extra(i).texto ? `<p>${esc(extra(i).texto)}</p>` : '<p class="n">Nenhum texto foi escrito para esta oração.</p>'}</section><button class="chip" data-a="edita" data-i="${i}">Editar esta oração</button>`;
+  return `<div class="topo"><button data-a="volta" aria-label="Voltar">${ic('esq')}</button><h1>${esc(nomeItem(i, dia))}</h1></div>
     ${dia !== hoje ? `<p class="suave" style="margin-bottom:14px">${longa(dia)}</p>` : ''}${corpo}<div style="height:50px"></div>
     <div class="acao"><div>${futuro ? '<button class="bt" disabled>Disponível no dia</button>'
       : f ? `<button class="bt vazio" data-a="volta">${ic('ok')}Já feito, voltar</button><button class="link" data-a="desmarca" data-i="${i}">Desmarcar</button>`
       : `<button class="bt" data-a="conclui" data-i="${i}">Concluir</button>`}</div></div>`;
+}
+function telaOracao(id) {
+  const x = extra(id), depois = x?.depois || 'noite';
+  return `<div class="topo"><button data-a="volta" aria-label="Voltar">${ic('esq')}</button><h1>${x ? 'Editar oração' : 'Nova oração'}</h1></div>
+    <form id="form" data-i="${x ? id : ''}">
+      <label>Nome<input name="nome" required maxlength="40" autocomplete="off" placeholder="Oração a São José" value="${esc(x?.nome || '')}"></label>
+      <label>Texto da oração<textarea name="texto" rows="9" maxlength="10000" placeholder="Escreva ou cole aqui">${esc(x?.texto || '')}</textarea></label>
+      <label>Lugar no caminho<select name="depois">${ITENS.map(i => `<option value="${i}" ${i === depois ? 'selected' : ''}>Depois de: ${INFO[i][0]}</option>`).join('')}</select></label>
+      <p class="peq suave">${x ? 'A mudança vale para todos os dias.' : 'Ela aparece todos os dias no seu plano, a partir de hoje.'}</p>
+      <button class="bt">Salvar</button>${x ? `<button type="button" class="link" data-a="tira" data-i="${id}">Tirar do plano</button>` : ''}
+    </form>`;
 }
 const pct = x => (x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
 const blocoLivros = () => `<p class="suave bloco">Escolha um título, procure o livro e leia um pouco por dia.</p>` + INDICACOES.map(([g, l]) =>
@@ -131,21 +157,23 @@ function limites() {
 const faixa = (a, b) => Array.from({ length: Math.max(0, num(b) - num(a) + 1) }, (_, i) => soma(a, i));
 function telaProgresso() {
   const [a, b] = limites(), dias = faixa(a, b);
+  const itens = [...ITENS, ...E.extras.map(x => x.id)].filter(i => dias.some(d => itensDe(d).includes(i)));
+  const cheio = d => quantos(d) === itensDe(d).length;
   const contam = dias.filter(d => d <= hoje && (d >= E.inicio || quantos(d)));
   const titulo = periodo === 'semana' ? `${curta(a)} a ${curta(b)}` : periodo === 'mes' ? `${MESES[+a.slice(5, 7) - 1]} de ${a.slice(0, 4)}` : a.slice(0, 4);
   let vis = '';
   if (periodo === 'semana') vis = `<table><thead><tr><th scope="col"><span class="suave">Prática</span></th>${dias.map(d => `<th scope="col" class="${d === hoje ? 'hoje' : ''}" aria-label="${DIAS[semanaDe(d)]}">${'DSTQQSS'[semanaDe(d)]}<br>${+d.slice(8)}</th>`).join('')}</tr></thead><tbody>
-    ${ITENS.map(i => `<tr><th scope="row">${INFO[i][2]}</th>${dias.map(d => `<td><span class="pt ${feito(d, i) ? 's' : d > hoje || d < E.inicio ? 'f' : ''}" role="img" aria-label="${feito(d, i) ? 'feito' : d > hoje ? 'por vir' : 'não feito'}"></span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  if (periodo === 'mes') vis = `<div class="mes">${[...'DSTQQSS'].map(x => `<span>${x}</span>`).join('')}${'<i></i>'.repeat(semanaDe(a))}${dias.map(d => `<button data-a="vaidia" data-d="${d}" class="${quantos(d) === 6 ? 'cheio' : ''} ${d === hoje ? 'hoje' : ''}" style="--p:${quantos(d) / 6 * 100}%" ${d > hoje ? 'disabled' : ''} aria-label="${longa(d)}: ${quantos(d)} de 6"><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+    ${itens.map(i => `<tr><th scope="row">${esc(infoDe(i)[2])}</th>${dias.map(d => !itensDe(d).includes(i) ? '<td></td>' : `<td><span class="pt ${feito(d, i) ? 's' : d > hoje || d < E.inicio ? 'f' : ''}" role="img" aria-label="${feito(d, i) ? 'feito' : d > hoje ? 'por vir' : 'não feito'}"></span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  if (periodo === 'mes') vis = `<div class="mes">${[...'DSTQQSS'].map(x => `<span>${x}</span>`).join('')}${'<i></i>'.repeat(semanaDe(a))}${dias.map(d => `<button data-a="vaidia" data-d="${d}" class="${cheio(d) ? 'cheio' : ''} ${d === hoje ? 'hoje' : ''}" style="--p:${quantos(d) / itensDe(d).length * 100}%" ${d > hoje ? 'disabled' : ''} aria-label="${longa(d)}: ${quantos(d)} de ${itensDe(d).length}"><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   if (periodo === 'ano') vis = MESES.map((m, k) => {
-    const ds = contam.filter(d => +d.slice(5, 7) === k + 1), tot = ds.length * 6, f = ds.reduce((s, d) => s + quantos(d), 0), p = tot ? Math.round(f / tot * 100) : 0;
+    const ds = contam.filter(d => +d.slice(5, 7) === k + 1), tot = ds.reduce((s, d) => s + itensDe(d).length, 0), f = ds.reduce((s, d) => s + quantos(d), 0), p = tot ? Math.round(f / tot * 100) : 0;
     return `<div class="lin"><span>${m}</span><div class="barra"><i style="width:${p}%;background:var(--ouro)"></i></div><span>${tot ? p + '%' : ''}</span></div>`;
   }).join('');
   return `<h1>Acompanhamento</h1>
   <div class="periodo" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, n]) => `<button data-a="periodo" data-p="${k}" aria-pressed="${periodo === k}">${n}</button>`).join('')}</div>
   <div class="datas"><button data-a="ref" data-n="-1" aria-label="Período anterior">${ic('esq')}</button><p>${titulo}</p><button data-a="ref" data-n="1" aria-label="Próximo período" ${b >= hoje ? 'disabled' : ''}>${ic('dir')}</button></div>
   <section class="bloco">${vis}</section>
-  ${periodo !== 'semana' ? `<section class="bloco"><h2>Por prática</h2>${contam.length ? ITENS.map(i => { const n = contam.filter(d => feito(d, i)).length; return `<div class="lin"><span>${INFO[i][2]}</span><div class="barra"><i style="width:${n / contam.length * 100}%"></i></div><span>${n}/${contam.length}</span></div>`; }).join('') : '<p class="suave">Sem registros neste período.</p>'}</section>` : ''}
+  ${periodo !== 'semana' ? `<section class="bloco"><h2>Por prática</h2>${contam.length ? itens.map(i => { const ds = contam.filter(d => itensDe(d).includes(i)), n = ds.filter(d => feito(d, i)).length; return ds.length ? `<div class="lin"><span>${esc(infoDe(i)[2])}</span><div class="barra"><i style="width:${n / ds.length * 100}%"></i></div><span>${n}/${ds.length}</span></div>` : ''; }).join('') : '<p class="suave">Sem registros neste período.</p>'}</section>` : ''}
   <section class="bloco"><h2>Para não esquecer</h2>${LEMBRETES.map(([q, l]) => `<h3 class="quando">${q}</h3><ul class="livros">${l.map(([t, x]) => `<li><b>${t}</b><span class="suave peq">${x}</span></li>`).join('')}</ul>`).join('')}</section>`;
 }
 
@@ -173,12 +201,13 @@ async function mostraCapitulo() {
 const rota = () => location.hash.slice(1) || 'hoje';
 function desenha() {
   const r = rota(), [p, x] = r.split('/');
-  const interna = (p === 'atividade' && ITENS.includes(x));
+  const atividade = p === 'atividade' && itensDe(dia).includes(x), oracao = p === 'oracao' && (x === 'nova' || !!extra(x));
+  const interna = atividade || oracao;
   const mudou = r !== rotaAnterior;
   if (mudou && rotaAnterior === 'hoje') rolagem = scrollY;
   document.body.classList.toggle('interna', interna);
-  tela.innerHTML = interna ? telaAtividade(x) : p === 'progresso' ? telaProgresso() : p === 'mais' ? telaMais() : telaHoje();
-  if (interna && x === 'biblia') mostraCapitulo();
+  tela.innerHTML = atividade ? telaAtividade(x) : oracao ? telaOracao(x) : p === 'progresso' ? telaProgresso() : p === 'mais' ? telaMais() : telaHoje();
+  if (atividade && x === 'biblia') mostraCapitulo();
   const aba = p === 'progresso' || p === 'mais' ? p : 'hoje';
   $('#abas').innerHTML = [['hoje', 'Hoje', 'cruz'], ['progresso', 'Acompanhamento', 'graf'], ['mais', 'Mais', 'aj']].map(([k, n, i]) => `<a href="#${k}" ${k === aba ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
   if (mudou) { scrollTo(0, r === 'hoje' ? rolagem : 0); if (rotaAnterior) tela.focus({ preventScroll: true }); }
@@ -192,13 +221,16 @@ const ACOES = {
   dia: b => { dia = soma(dia, +b.dataset.n); desenha(); },
   hoje: () => { dia = hoje; desenha(); },
   vaidia: b => { dia = b.dataset.d; rolagem = 0; location.hash = 'hoje'; },
-  abre: b => {
-    const i = b.dataset.i;
-    if (i === 'terco') window.open(MISTERIOS[misterio(dia)].audio, '_blank', 'noopener');
-    vai('atividade/' + i);
+  abre: b => vai('atividade/' + b.dataset.i),
+  nova: () => vai('oracao/nova'),
+  edita: b => vai('oracao/' + b.dataset.i),
+  tira: b => {
+    if (!confirm('Tirar esta oração do plano? Ela some de hoje em diante, e o que você já rezou antes continua no acompanhamento.')) return;
+    if (gravou(tiraExtra(b.dataset.i, hoje))) avisa('Oração tirada do plano');
+    volta();
   },
   volta,
-  conclui: b => { const i = b.dataset.i; if (!gravou(marca(dia, i, true))) return; novo = i; const n = i; avisa(quantos(dia) === 6 ? 'Plano do dia cumprido!' : 'Concluído'); volta(); novo = n; },
+  conclui: b => { const i = b.dataset.i; if (!gravou(marca(dia, i, true))) return; novo = i; const n = i; avisa(quantos(dia) === itensDe(dia).length ? 'Plano do dia cumprido!' : 'Concluído'); volta(); novo = n; },
   desmarca: b => { gravou(marca(dia, b.dataset.i, false)); desenha(); },
   idioma: b => { E.idioma = b.dataset.l; gravou(salva()); desenha(); },
   periodo: b => { periodo = b.dataset.p; ref = hoje; desenha(); },
@@ -223,6 +255,15 @@ document.addEventListener('change', async e => {
     try { gravou(importa(txt)) && avisa('Cópia restaurada'); } catch { avisa('Este arquivo não é uma cópia deste aplicativo'); }
     desenha();
   }
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'form') return;
+  e.preventDefault();
+  const f = new FormData(e.target), nome = f.get('nome').trim();
+  if (!nome) return avisa('Dê um nome para a oração');
+  if (!gravou(guardaExtra(e.target.dataset.i, { nome, texto: f.get('texto').trim(), depois: f.get('depois') }, hoje))) return;
+  avisa('Oração salva'); volta();
 });
 
 addEventListener('hashchange', desenha);

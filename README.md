@@ -16,6 +16,8 @@
 ## ✨ O que tem
 
 - 🌅 **Plano do dia** com seis práticas: oração da manhã, leitura espiritual, Angelus ou Regina Caeli, leitura bíblica, terço e oração da noite.
+- ➕ **Orações próprias**, com nome e texto, que passam a aparecer todos os dias.
+- 🐟 **Abstinência de carne**, com as sextas em que uma solenidade libera.
 - 📅 **Dia litúrgico** no calendário do Brasil, com tempo, cor e ano litúrgico.
 - 📖 **Bíblia completa** no próprio aplicativo, disponível sem internet.
 - 📊 **Acompanhamento** do progresso, salvo só no aparelho.
@@ -38,6 +40,8 @@ Depois, abra http://localhost:8000.
 node testes/liturgia.mjs    # calendário litúrgico
 node testes/biblia.mjs      # integridade dos livros
 node testes/leitura.mjs     # leitura em dias pulados
+node testes/abstinencia.mjs # sextas sem carne e solenidades
+node testes/oracoes.mjs     # orações criadas pela pessoa
 ```
 
 ## 📁 Estrutura

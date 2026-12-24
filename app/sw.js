@@ -1,5 +1,5 @@
 // Abre sem internet. Com internet, atualiza a cópia guardada em segundo plano.
-const CACHE = 'plano-de-vida-8';
+const CACHE = 'plano-de-vida-9';
 const BIBLIA = 'biblia-figueiredo-0.9.0'; // mude o nome se o texto for atualizado
 const ARQ = ['./', 'estilo.css', 'manifest.webmanifest', 'js/app.js', 'js/dados.js', 'js/liturgia.js', 'js/santos.js', 'js/oracoes.js', 'js/biblia.js', 'js/livros.js', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQ.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
